@@ -47,6 +47,11 @@
             }
         }
 
+        body.auth-register-page:not(.remixicon-font-ready) [class^="ri-"],
+        body.auth-register-page:not(.remixicon-font-ready) [class*=" ri-"] {
+            visibility: hidden;
+        }
+
     </style>
 </head>
 

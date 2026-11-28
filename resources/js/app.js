@@ -9,6 +9,14 @@ import recommendedCarousel, { categoryCarousel } from './recommended-carousel'
 import { productCard, productQuickView } from './product-quick-view'
 import '../css/recommended-carousel.css'
 
+if (document.body.classList.contains('auth-register-page') && document.fonts?.load) {
+  document.fonts.load('16px remixicon').then(() => {
+    if (document.fonts.check('16px remixicon')) {
+      document.body.classList.add('remixicon-font-ready')
+    }
+  }).catch(() => {})
+}
+
 window.Alpine = Alpine
 window.wvScrollLock = scrollLock
 
