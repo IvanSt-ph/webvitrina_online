@@ -151,14 +151,22 @@ $catalogSeo = \App\Support\CatalogSeo::forListing(request(), route(request()->ro
         <button type="button" class="home-category-carousel__arrow home-category-carousel__arrow--left" aria-label="Прокрутить категории влево" @click="scroll(-1)"><i class="ri-arrow-left-s-line" aria-hidden="true"></i></button>
         <div x-ref="track" class="home-category-carousel__track" tabindex="0" aria-label="Лента категорий">
           @foreach($homeCategories as $category)
+            @php
+              $rootImageCandidates = $category->root_image_candidates;
+              $rootImageUrl = $rootImageCandidates[0];
+              $hasRootImage = $rootImageUrl !== asset('images/image-placeholder.svg');
+            @endphp
             <a href="{{ route('category.show', $category->slug) }}" class="home-category-carousel__item">
               <span class="home-category-carousel__image">
                 @if(filled($category->image))
-                  <img data-image-candidates="{{ json_encode($category->image_candidates) }}" data-image-fallback="{{ asset('images/image-placeholder.svg') }}"
-                    src="{{ $category->image_thumb_url }}" alt="{{ $category->name }}" loading="lazy" decoding="async">
+                  <img data-image-candidates="{{ json_encode($rootImageCandidates) }}" data-image-fallback="{{ asset('images/image-placeholder.svg') }}"
+                    src="{{ $rootImageUrl }}" alt="{{ $category->name }}" loading="lazy" decoding="async">
                 @elseif(filled($category->icon))
-                  <img data-image-fallback="{{ asset('images/image-placeholder.svg') }}"
-                    src="{{ $category->icon_url }}" alt="{{ $category->name }}" loading="lazy" decoding="async">
+                  <img data-image-candidates="{{ json_encode($rootImageCandidates) }}" data-image-fallback="{{ asset('images/image-placeholder.svg') }}"
+                    src="{{ $rootImageUrl }}" alt="{{ $category->name }}" loading="lazy" decoding="async">
+                @elseif($hasRootImage)
+                  <img data-image-candidates="{{ json_encode($rootImageCandidates) }}" data-image-fallback="{{ asset('images/image-placeholder.svg') }}"
+                    src="{{ $rootImageUrl }}" alt="{{ $category->name }}" loading="lazy" decoding="async">
                 @else
                   <span aria-hidden="true">{{ mb_substr($category->name, 0, 1) }}</span>
                 @endif

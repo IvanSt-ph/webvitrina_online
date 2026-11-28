@@ -137,6 +137,34 @@ class Category extends Model
         return \App\Support\CategorySvg::urlForSlug($this->slug);
     }
 
+    public function getRootImageCandidatesAttribute(): array
+    {
+        $placeholder = asset('images/image-placeholder.svg');
+        $candidates = array_values(array_filter(
+            $this->image_candidates,
+            fn (string $url): bool => $url !== $placeholder
+        ));
+
+        if ($this->parent_id === null
+            && is_string($this->slug)
+            && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $this->slug)) {
+            $defaultPath = 'images/categories/defaults/' . rawurlencode($this->slug) . '.webp';
+            $svgUrl = $this->category_svg_url;
+
+            if (is_file(public_path($defaultPath))) {
+                $candidates[] = asset($defaultPath);
+            }
+
+            if ($svgUrl) {
+                $candidates[] = $svgUrl;
+            }
+        }
+
+        $candidates[] = $placeholder;
+
+        return array_values(array_unique($candidates));
+    }
+
     public function getImageUrlAttribute(): string
     {
         return $this->image_candidates[0];
