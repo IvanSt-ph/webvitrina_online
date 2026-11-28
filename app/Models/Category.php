@@ -139,11 +139,24 @@ class Category extends Model
 
     public function getRootImageCandidatesAttribute(): array
     {
+        return $this->buildRootImageCandidates();
+    }
+
+    public function getImageCandidatesAttribute(): array
+    {
+        return $this->parent_id === null
+            ? $this->buildRootImageCandidates()
+            : $this->storedImageCandidates();
+    }
+
+    private function buildRootImageCandidates(): array
+    {
         $placeholder = asset('images/image-placeholder.svg');
-        $candidates = array_values(array_filter(
-            $this->image_candidates,
-            fn (string $url): bool => $url !== $placeholder
-        ));
+        $candidates = [];
+
+        if ($imageUrl = $this->storedImageUrl($this->image)) {
+            $candidates[] = $imageUrl;
+        }
 
         if ($this->parent_id === null
             && is_string($this->slug)
@@ -160,23 +173,47 @@ class Category extends Model
             }
         }
 
+        // Keep an administrator-provided icon as a final image fallback.
+        if ($iconUrl = $this->storedImageUrl($this->icon, true)) {
+            $candidates[] = $iconUrl;
+        }
+
         $candidates[] = $placeholder;
 
         return array_values(array_unique($candidates));
     }
 
-    public function getImageUrlAttribute(): string
-    {
-        return $this->image_candidates[0];
-    }
-
-    public function getImageCandidatesAttribute(): array
+    private function storedImageCandidates(): array
     {
         $icon = $this->icon;
         if ($icon && !str_contains($icon, '/')) {
             $icon = 'categories/icons/' . $icon;
         }
-        return \App\Support\PublicImage::candidatesFromPaths([$this->image, $icon], 'images/image-placeholder.svg');
+
+        return \App\Support\PublicImage::candidatesFromPaths(
+            [$this->image, $icon],
+            'images/image-placeholder.svg'
+        );
+    }
+
+    private function storedImageUrl(?string $path, bool $icon = false): ?string
+    {
+        if ($icon && $path && !str_contains($path, '/')) {
+            $path = 'categories/icons/' . $path;
+        }
+
+        $placeholder = asset('images/image-placeholder.svg');
+        $url = \App\Support\PublicImage::candidatesFromPaths(
+            [$path],
+            'images/image-placeholder.svg'
+        )[0] ?? $placeholder;
+
+        return $url === $placeholder ? null : $url;
+    }
+
+    public function getImageUrlAttribute(): string
+    {
+        return $this->image_candidates[0];
     }
 
     public function getImageThumbUrlAttribute(): string
