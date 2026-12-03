@@ -281,10 +281,12 @@ public function getReputationDescriptionAttribute(): string
     {
         return $this->belongsTo(City::class);
     }
-
     public function getBannerUrlAttribute(): string
     {
-        return \App\Support\PublicImage::url($this->banner, 'images/image-placeholder.svg');
+        return \App\Support\PublicImage::url(
+            $this->banner,
+            'images/default-shop-banner.jpg'
+        );
     }
 
     public function getCardImageCandidatesAttribute(): array
