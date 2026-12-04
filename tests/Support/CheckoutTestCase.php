@@ -31,7 +31,7 @@ abstract class CheckoutTestCase extends TestCase
 
     protected function prepareCart(int $sellerCount = 1, bool $email = false): array
     {
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $sellers = [];
         for ($i = 0; $i < $sellerCount; $i++) {
             $seller = User::factory()->verifiedSeller()->create([

@@ -17,7 +17,7 @@ class OrderIdentitySnapshotTest extends TestCase
     {
         Storage::fake('public');
         Notification::fake();
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $products = [];
         for ($i = 0; $i < $count; $i++) {
             $seller = User::factory()->create(['role' => 'seller', 'name' => 'Original seller '.$i]);

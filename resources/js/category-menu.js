@@ -1,4 +1,6 @@
 export default () => ({
+  // Keep Alpine's `open` expression local instead of resolving window.open.
+  open: false,
   html: '',
   loaded: false,
   loading: false,

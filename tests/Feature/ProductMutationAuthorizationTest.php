@@ -27,7 +27,7 @@ class ProductMutationAuthorizationTest extends TestCase
         [$actor, $product, $payload] = $this->stockEditFixture($role);
         $this->actingAs($actor)->get(route($role.'.products.edit', $product))
             ->assertOk()->assertSee('name="original_stock" value="5"', false);
-        $buyer = User::factory()->create();
+        $buyer = User::factory()->verifiedBuyer()->create();
         $this->actingAs($buyer)->post(route('checkout.quick', $product), ['qty' => 5])
             ->assertRedirect(route('checkout.confirm'))->assertSessionHasNoErrors();
         $checkoutResponse = $this->post(route('checkout.create'), [

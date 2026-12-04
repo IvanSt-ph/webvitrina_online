@@ -18,7 +18,7 @@
             </a>
 
 {{-- 2. КАТЕГОРИИ --}}
-            <button @click="open = true" 
+            <button @click="$dispatch('category-menu-open')"
                     class="relative group flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 transition-all duration-300 hover:scale-105">
                 <div class="relative">
                     <div class="absolute inset-0 bg-indigo-100 rounded-full blur-xl opacity-0 transition-opacity duration-300 group-hover:opacity-60"></div>

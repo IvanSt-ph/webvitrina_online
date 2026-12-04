@@ -5,6 +5,7 @@
     x-show="open"
     class="fixed inset-0 z-50 flex"
     x-cloak
+    @category-menu-open.window="open = true"
     @keydown.escape.window="open = false"
     @category-menu-close.window="open = false"
 >

@@ -36,14 +36,64 @@
         </form>
         <p class="text-xs leading-5 text-neutral-500">Для публикации товаров и новых продаж нужны подтверждённые email и телефон. При смене номера продажи приостанавливаются до повторного подтверждения; ранее принятые заказы остаются доступны.</p>
     @else
-        <h3 class="font-semibold">Личный телефон аккаунта</h3>
-        <p>{{ $account->phone ?: 'Номер не указан' }}</p>
-        <p role="status" data-phone-status>{{ $account->hasVerifiedPhone() ? 'Телефон подтверждён' : 'Телефон не подтверждён' }}</p>
+        <div class="grid min-w-0 gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start" data-phone-verification>
+            <div class="flex min-w-0 items-start gap-3">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><i class="ri-phone-line text-lg" aria-hidden="true"></i></span>
+                <div class="min-w-0">
+                    <p class="text-base font-medium text-slate-800">Номер телефона</p>
+                    <p data-account-phone-display class="mt-1 break-words text-base text-slate-600">{{ $account->phone ?: 'Номер не указан' }}</p>
+                    <p role="status" aria-live="polite" data-phone-status data-state="{{ $errors->has('phone') || $errors->has('code') ? 'error' : ($account->hasVerifiedPhone() ? 'verified' : ($account->phone ? 'inactive' : 'missing')) }}"
+                       class="mt-1 inline-flex items-center gap-1.5 text-sm {{ $errors->has('phone') || $errors->has('code') ? 'text-rose-700' : ($account->hasVerifiedPhone() ? 'text-emerald-700' : 'text-amber-700') }}">
+                        @if($errors->has('phone') || $errors->has('code'))<i class="ri-error-warning-line" aria-hidden="true"></i>Ошибка подтверждения
+                        @elseif($account->hasVerifiedPhone())<i class="ri-checkbox-circle-fill" aria-hidden="true"></i>Подтверждён
+                        @elseif($account->phone)<i class="ri-time-line" aria-hidden="true"></i>Требуется подтверждение
+                        @else<i class="ri-information-line" aria-hidden="true"></i>Номер не указан@endif
+                    </p>
+                    @if(!$account->hasVerifiedPhone())
+                        <p class="mt-2 text-sm leading-5 text-slate-600">Подтверждение телефона необходимо для оформления заказа.</p>
+                    @endif
+                </div>
+            </div>
+            <div class="flex min-w-0 flex-wrap items-center gap-2 pl-8 sm:justify-end sm:pl-0">
+                <details class="group" @if($errors->has('phone')) open @endif>
+                        <summary class="flex min-h-11 cursor-pointer list-none items-center rounded-lg px-3 text-base font-medium text-indigo-700 hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">{{ $account->phone ? 'Изменить' : 'Добавить номер' }}</summary>
+                        <form method="POST" action="{{ route('buyer.profile.update') }}" class="mt-3 w-full min-w-0 space-y-3 rounded-lg bg-slate-50 p-3 sm:w-[22rem] sm:p-4" x-data x-init="$nextTick(() => initSellerAccountPhone($el))" data-profile-save-form>
+                            @csrf @method('PATCH')
+                            <input type="hidden" name="profile_section" value="phone">
+                            <label class="block min-w-0">
+                                <span class="mb-2 block text-base font-medium text-slate-700">Номер телефона</span>
+                                <span class="phone-input-shell block min-w-0">
+                                    <input type="tel" name="phone" value="{{ old('phone', $account->phone) }}" placeholder="+373…" maxlength="50" autocomplete="tel" data-intl-manual="true"
+                                           class="h-12 w-full min-w-0 rounded-lg border-slate-300 bg-white px-4 text-base focus:border-indigo-600 focus:ring-indigo-600">
+                                </span>
+                            </label>
+                            <x-input-error :messages="$errors->get('phone')" />
+                            <x-action-button type="submit" class="min-h-12 w-full">Сохранить номер</x-action-button>
+                        </form>
+                </details>
+                @if(!$account->hasVerifiedPhone())
+                    @if($telegramAvailable && $account->phone)
+                        <form method="POST" action="{{ route('phone.telegram.store') }}" target="_blank" rel="noopener noreferrer" data-phone-start>
+                            @csrf
+                            <x-action-button type="submit" class="min-h-11 text-base" disabled>Подтвердить через Telegram</x-action-button>
+                        </form>
+                        <button type="button" data-phone-check data-url="{{ route('phone.telegram.status') }}" class="min-h-11 rounded-lg px-3 text-base font-medium text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">Проверить статус</button>
+                        <form method="POST" action="{{ route('phone.telegram.finalize') }}" data-phone-finalize hidden>
+                            @csrf
+                            <input type="hidden" name="verification_id" value="">
+                            <x-action-button type="submit" class="min-h-11 text-base">Завершить подтверждение</x-action-button>
+                        </form>
+                    @elseif(!$telegramAvailable)
+                        <p class="w-full text-xs text-amber-700">Подтверждение через Telegram временно недоступно.</p>
+                    @endif
+                @endif
+            </div>
+            <x-input-error :messages="$errors->get('code')" class="sm:col-span-2 sm:pl-8" />
+        </div>
     @endif
-    <x-input-error :messages="$errors->get('phone')" />
-    <x-input-error :messages="$errors->get('code')" />
-    @if($account->role === 'buyer')
-        <p class="text-sm text-neutral-600">Телефон необязателен. Для покупок достаточно подтвердить email.</p>
+    @if($account->role === 'seller')
+        <x-input-error :messages="$errors->get('phone')" />
+        <x-input-error :messages="$errors->get('code')" />
     @endif
     @if($account->role === 'seller' && !$account->hasVerifiedPhone())
         <p class="text-sm text-neutral-600">Сохраните номер, отправьте свой контакт в Telegram и вернитесь в этот же браузер. Затем нажмите «Завершить подтверждение». Нужен подтверждённый email. Вся заявка действует 10 минут; выход из аккаунта отменяет её.</p>
@@ -113,18 +163,30 @@ async function refreshPhoneVerification(button) {
         // A status request started before submission must not unlock the start button.
         if (startForm?.dataset.submission !== submission) return;
         const startButton = container.querySelector('[data-phone-start] button[type="submit"]');
-        if (startButton) startButton.disabled = data.status !== 'inactive';
+        if (startButton) startButton.disabled = !['inactive', 'expired'].includes(data.status);
         if (startForm) startForm.hidden = data.status === 'verified';
-        status.textContent = data.status === 'verified' ? 'Телефон подтверждён'
+        status.dataset.state = data.status;
+        status.className = 'mt-1 inline-flex items-center gap-1.5 text-sm ' + (data.status === 'verified' ? 'text-emerald-700' : data.status === 'error' ? 'text-rose-700' : 'text-amber-700');
+        const statusMessage = data.status === 'verified' ? 'Подтверждён'
             : data.status === 'contact_verified' ? 'Контакт проверен. Завершите подтверждение в этом браузере.'
             : data.status === 'pending' ? 'Ожидание Telegram'
+            : data.status === 'expired' ? 'Срок действия заявки истёк. Создайте новую заявку.'
             : 'Активной заявки нет. Создайте новую заявку.';
+        const statusIcon = document.createElement('i');
+        statusIcon.className = data.status === 'verified' ? 'ri-checkbox-circle-fill' : data.status === 'error' ? 'ri-error-warning-line' : 'ri-time-line';
+        statusIcon.setAttribute('aria-hidden', 'true');
+        status.replaceChildren(statusIcon, document.createTextNode(statusMessage));
         if (data.status === 'contact_verified' && Number.isSafeInteger(data.verification_id)) {
             form.elements.verification_id.value = data.verification_id;
             form.hidden = false;
         }
     } catch (_) {
-        status.textContent = 'Не удалось проверить статус. Обновите страницу или повторите позже.';
+        status.dataset.state = 'error';
+        status.className = 'mt-1 inline-flex items-center gap-1.5 text-sm text-rose-700';
+        const statusIcon = document.createElement('i');
+        statusIcon.className = 'ri-error-warning-line';
+        statusIcon.setAttribute('aria-hidden', 'true');
+        status.replaceChildren(statusIcon, document.createTextNode('Не удалось проверить статус. Повторите проверку.'));
     } finally {
         button.disabled = false;
     }

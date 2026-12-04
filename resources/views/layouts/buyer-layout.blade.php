@@ -86,14 +86,12 @@
             <div class="shrink-0 px-3 pb-3 pt-2">
                 <div class="flex items-center gap-3 rounded-2xl border border-neutral-200 bg-neutral-50/80 p-3">
                     {{-- Аватар --}}
-                    <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
-                        @php $avatar = auth()->user()->avatar; @endphp
-
-                        @if($avatar && Storage::disk('public')->exists($avatar))
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-indigo-600 text-white ring-1 ring-indigo-500">
+                        @if(auth()->user()->avatar)
                             <img data-image-candidates="{{ json_encode(auth()->user()->avatar_candidates ?? []) }}" data-image-fallback="{{ asset('images/avatar-placeholder.svg') }}" src="{{ auth()->user()->avatar_url }}" alt="avatar" class="h-full w-full object-cover">
                         @else
-                            <span class="text-base font-semibold text-neutral-600">
-                                {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+                            <span class="text-base font-semibold text-white">
+                                {{ mb_strtoupper(mb_substr(trim(auth()->user()->name ?? 'U') ?: 'U', 0, 1)) }}
                             </span>
                         @endif
                     </div>

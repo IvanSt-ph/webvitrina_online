@@ -28,7 +28,7 @@
                 </a>
 
                 <!-- Кнопка категорий -->
-                <button @click="open = true"
+                <button @click="$dispatch('category-menu-open')"
                         class="group flex h-10 items-center gap-2 rounded-2xl px-2.5 text-slate-600 transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-50 hover:text-indigo-600">
                     <span class="flex h-9 w-9 items-center justify-center rounded-2xl border border-slate-200 bg-white/90 text-slate-500 shadow-sm shadow-slate-900/5 transition-all duration-200 group-hover:border-indigo-200 group-hover:bg-indigo-50 group-hover:text-indigo-600 group-hover:shadow-md group-hover:shadow-indigo-900/5">
                         <i class="ri-apps-2-line text-lg"></i>
@@ -597,8 +597,8 @@
                                         class="h-9 w-9 rounded-2xl object-cover border-2 border-white shadow-sm group-hover:shadow-md transition-shadow"
                                         loading="lazy" decoding="async">
                                 @else
-                                    <div class="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-500 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 group-hover:shadow-md transition-shadow">
-                                        {{ substr(auth()->user()->name, 0, 1) }}
+                                    <div class="flex h-9 w-9 items-center justify-center rounded-2xl bg-indigo-600 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 group-hover:shadow-md transition-shadow">
+                                        {{ mb_strtoupper(mb_substr(trim(auth()->user()->name ?? 'U') ?: 'U', 0, 1)) }}
                                     </div>
                                 @endif
                                 
@@ -661,8 +661,8 @@
                                              class="h-11 w-11 rounded-2xl object-cover ring-2 ring-white shadow-sm"
                                              loading="lazy" decoding="async">
                                     @else
-                                        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-500 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20">
-                                            {{ substr(auth()->user()->name, 0, 1) }}
+                                        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20">
+                                            {{ mb_strtoupper(mb_substr(trim(auth()->user()->name ?? 'U') ?: 'U', 0, 1)) }}
                                         </div>
                                     @endif
 

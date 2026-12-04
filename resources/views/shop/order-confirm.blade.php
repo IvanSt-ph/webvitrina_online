@@ -34,6 +34,23 @@
             </div>
         @endif
 
+        @unless($canCheckout)
+            <section class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm leading-6 text-amber-950" role="alert">
+                <h2 class="font-semibold">Для оформления заказа подтвердите контакты</h2>
+                <p class="mt-1">
+                    @if(!Auth::user()->hasVerifiedEmail())
+                        Подтвердите email и телефон в настройках профиля.
+                    @elseif(!filled(Auth::user()->phone))
+                        Укажите номер телефона и подтвердите его через Telegram в настройках профиля.
+                    @else
+                        Подтвердите номер телефона через Telegram в настройках профиля.
+                    @endif
+                    Содержимое корзины сохранено.
+                </p>
+                <a href="{{ route('buyer.profile') }}" class="mt-2 inline-flex font-semibold text-brand-700 underline underline-offset-2">Открыть настройки профиля</a>
+            </section>
+        @endunless
+
         @if($pricesUpdated)
             <div class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900" role="status">
                 <i class="ri-price-tag-3-line mt-0.5 shrink-0 text-lg" aria-hidden="true"></i>
@@ -271,9 +288,10 @@
                     </div>
 
                     <button type="submit"
+                            @disabled(!$canCheckout)
                             class="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 text-base font-semibold text-white transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200 disabled:cursor-not-allowed disabled:bg-neutral-300">
                         <i class="ri-bank-card-line" aria-hidden="true"></i>
-                        Оформить заказ
+                        {{ $canCheckout ? 'Оформить заказ' : 'Подтвердите контакты для заказа' }}
                     </button>
                 </section>
             </aside>

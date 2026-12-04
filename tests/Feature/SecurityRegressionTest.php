@@ -3083,7 +3083,7 @@ class SecurityRegressionTest extends TestCase
 
     public function test_checkout_decrements_stock_when_order_is_created(): void
     {
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $seller = User::factory()->verifiedSeller()->create();
         $product = $this->createProduct($seller, [
             'stock' => 3,
@@ -3110,7 +3110,7 @@ class SecurityRegressionTest extends TestCase
 
     public function test_checkout_rejects_missing_empty_and_mismatched_tokens(): void
     {
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $seller = User::factory()->verifiedSeller()->create();
         $product = $this->createProduct($seller, ['stock' => 3]);
         $cart = [$this->checkoutCartRow($product)];
@@ -3168,7 +3168,7 @@ class SecurityRegressionTest extends TestCase
 
     public function test_checkout_displays_free_pickup_for_each_seller_order(): void
     {
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $firstSeller = User::factory()->verifiedSeller()->create(['name' => 'First seller']);
         $secondSeller = User::factory()->verifiedSeller()->create(['name' => 'Second seller']);
         $firstSeller->shop()->create(['name' => 'First shop']);
@@ -3208,7 +3208,7 @@ class SecurityRegressionTest extends TestCase
 
     public function test_checkout_requires_new_confirmation_when_product_price_changes(): void
     {
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $seller = User::factory()->create(['role' => 'seller']);
         $product = $this->createProduct($seller);
         $cart = [$this->checkoutCartRow($product)];
@@ -3235,7 +3235,7 @@ class SecurityRegressionTest extends TestCase
 
     public function test_checkout_token_cannot_create_the_same_order_twice(): void
     {
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $seller = User::factory()->verifiedSeller()->create();
         $product = $this->createProduct($seller, ['stock' => 3]);
         $cart = [$this->checkoutCartRow($product)];
@@ -3289,7 +3289,7 @@ class SecurityRegressionTest extends TestCase
         $cleanup = array_pop($this->beforeApplicationDestroyedCallbacks);
         array_unshift($this->beforeApplicationDestroyedCallbacks, $cleanup);
 
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $seller = User::factory()->verifiedSeller()->create();
         $product = $this->createProduct($seller, ['stock' => 3]);
         $this->startCheckout($buyer, [$this->checkoutCartRow($product)]);

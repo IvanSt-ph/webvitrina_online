@@ -160,7 +160,7 @@ class MoneyIntegrityTest extends TestCase
     private function users(): array
     {
         return [
-            User::factory()->create(['role' => 'buyer']),
+            User::factory()->verifiedBuyer()->create(),
             User::factory()->create(['role' => 'seller']),
         ];
     }

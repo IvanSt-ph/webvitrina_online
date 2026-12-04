@@ -34,7 +34,7 @@ class CheckoutCurrencyTest extends TestCase
             'currency.prb_per_uah' => 4.0,
         ]);
 
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $seller = User::factory()->create(['role' => 'seller']);
 
         $rub = $this->product($seller, 'RUB', 100, 'rub');

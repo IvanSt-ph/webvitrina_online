@@ -247,6 +247,10 @@ return redirect()
             'checkoutToken'       => $checkoutToken,
             'checkoutCurrency'    => $checkoutCurrency,
             'currencySymbol'      => Product::currencySymbol($checkoutCurrency),
+            'canCheckout'         => auth()->user()->role !== 'buyer'
+                || (auth()->user()->hasVerifiedEmail()
+                    && filled(auth()->user()->phone)
+                    && auth()->user()->hasVerifiedPhone()),
         ]);
     }
 
@@ -390,6 +394,19 @@ return redirect()
                     ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
                 if ($participants->count() !== $participantIds->count()) {
                     throw ValidationException::withMessages(['cart' => 'Участник заказа больше недоступен. Обновите корзину.']);
+                }
+                $lockedBuyer = $participants->get($userId);
+                if ($lockedBuyer->role === 'buyer') {
+                    if (! $lockedBuyer->hasVerifiedEmail()) {
+                        throw ValidationException::withMessages([
+                            'buyer_phone' => 'Подтвердите email и телефон перед оформлением заказа.',
+                        ]);
+                    }
+                    if (! filled($lockedBuyer->phone) || ! $lockedBuyer->hasVerifiedPhone()) {
+                        throw ValidationException::withMessages([
+                            'buyer_phone' => 'Для оформления заказа укажите и подтвердите номер телефона. Корзина сохранена.',
+                        ]);
+                    }
                 }
                 $createdOrders = [];
                 foreach ($groups as $sellerId => $items) {

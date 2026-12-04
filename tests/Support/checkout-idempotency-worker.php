@@ -94,6 +94,17 @@ if ($mode === 'first') {
     });
 }
 
+if ($input['expect_phone_rejection'] ?? false) {
+    $connection->beforeExecuting(function ($sql) use (&$armed) {
+        if (! $armed || ! str_contains($sql, 'from `users`') || ! str_contains(strtolower($sql), 'for update')) {
+            return;
+        }
+        $armed = false;
+        echo "WAITING_FOR_USER\n";
+        flush();
+    });
+}
+
 $request = Request::create('/checkout/create', 'POST', [
     'payment_method' => 'cash', 'delivery_method' => 'pickup',
     'checkout_token' => $input['snapshot']['checkout_token'],
@@ -103,10 +114,13 @@ try {
     app(CheckoutController::class)->create($request);
     echo "DONE\n";
 } catch (Illuminate\Validation\ValidationException $exception) {
-    if (! $input['different'] || ! isset($exception->errors()['stock'])) {
+    if (($input['expect_phone_rejection'] ?? false) && isset($exception->errors()['buyer_phone'])) {
+        echo "PHONE_REJECTED\n";
+    } elseif (! $input['different'] || ! isset($exception->errors()['stock'])) {
         throw $exception;
+    } else {
+        echo "STOCK_REJECTED\n";
     }
-    echo "STOCK_REJECTED\n";
 } catch (RuntimeException $exception) {
     if ($mode === 'first' && str_starts_with($input['outcome'], 'unknown ')
         && $exception->getMessage() === 'lost commit acknowledgement') {

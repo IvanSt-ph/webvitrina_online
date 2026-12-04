@@ -52,7 +52,8 @@ class CheckoutPickupWorkflowTest extends TestCase
     public function test_new_pickup_order_starts_unpaid_and_ignores_forged_workflow_fields(): void
     {
         [$buyer, $seller, $product] = $this->fixture();
-        $this->assertNull($buyer->phone);
+        $this->assertNotNull($buyer->phone);
+        $this->assertTrue($buyer->hasVerifiedPhone());
         $this->assertTrue($seller->canSell());
         $this->prepare($buyer);
 
@@ -228,7 +229,7 @@ class CheckoutPickupWorkflowTest extends TestCase
 
     private function fixture(float $price = 100, string $currency = 'PRB'): array
     {
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $seller = User::factory()->verifiedSeller()->create();
         $product = $this->product($seller, $price, $currency);
         CartItem::create(['user_id' => $buyer->id, 'product_id' => $product->id, 'qty' => 1]);

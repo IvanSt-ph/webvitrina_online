@@ -47,7 +47,7 @@ class TelegramPhoneVerificationService
         $hash = self::sessionHash($sessionId);
         DB::transaction(function () use ($actor, $hash, $verificationId): void {
             $user = User::whereKey($actor->id)->lockForUpdate()->firstOrFail();
-            abort_unless(self::enabled() && $user->role === 'seller', 403);
+            abort_unless(self::enabled() && in_array($user->role, ['seller', 'buyer'], true), 403);
             $request = Verification::where('user_id', $user->id)->whereKey($verificationId)
                 ->lockForUpdate()->firstOrFail();
             abort_unless($request->session_hash && hash_equals($request->session_hash, $hash), 403);
@@ -69,7 +69,7 @@ class TelegramPhoneVerificationService
         $hash = self::sessionHash($sessionId);
         return DB::transaction(function () use ($actor, $hash) {
             $user = User::whereKey($actor->id)->lockForUpdate()->firstOrFail();
-            abort_unless(self::enabled() && $user->role === 'seller', 403);
+            abort_unless(self::enabled() && in_array($user->role, ['seller', 'buyer'], true), 403);
             if (! $user->phone || $user->phone_verified_at) {
                 throw ValidationException::withMessages(['phone' => 'Сохраните неподтверждённый номер телефона.']);
             }
@@ -132,7 +132,7 @@ class TelegramPhoneVerificationService
             // Same ordering as assignment/deletion: User -> verification.
             $user = User::whereKey($candidate->user_id)->lockForUpdate()->first();
             $request = Verification::whereKey($candidate->id)->lockForUpdate()->first();
-            if (! $user || $user->role !== 'seller' || ! $request
+            if (! $user || ! in_array($user->role, ['seller', 'buyer'], true) || ! $request
                 || ! $request->session_hash || ! $request->pending() || $user->phone !== $request->phone) {
                 return $response;
             }

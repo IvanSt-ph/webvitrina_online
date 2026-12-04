@@ -13,7 +13,7 @@ class TelegramPhoneVerificationController extends Controller
     public function store(Request $request, TelegramPhoneVerificationService $service)
     {
         abort_unless(TelegramPhoneVerificationService::enabled(), 404);
-        abort_unless($request->user()->role === 'seller', 403);
+        abort_unless(in_array($request->user()->role, ['seller', 'buyer'], true), 403);
         try {
             // Direct redirect: no raw token in a database-backed flash/session store.
             return redirect()->away($service->create($request->user(), $request->session()->getId()))
@@ -28,7 +28,7 @@ class TelegramPhoneVerificationController extends Controller
     public function status(Request $request)
     {
         abort_unless(TelegramPhoneVerificationService::enabled(), 404);
-        abort_unless($request->user()->role === 'seller', 403);
+        abort_unless(in_array($request->user()->role, ['seller', 'buyer'], true), 403);
         $user = $request->user()->fresh();
         abort_unless($user, 404);
         $latest = TelegramPhoneVerification::where('user_id', $user->id)
@@ -36,7 +36,8 @@ class TelegramPhoneVerificationController extends Controller
             ->latest('id')->first();
         $status = $user->phone_verified_at ? 'verified'
             : ($latest?->pending() && $latest->phone === $user->phone
-                ? ($latest->contact_verified_at ? 'contact_verified' : 'pending') : 'inactive');
+                ? ($latest->contact_verified_at ? 'contact_verified' : 'pending')
+                : ($latest && $latest->expires_at->isPast() ? 'expired' : 'inactive'));
 
         $data = ['status' => $status];
         if ($status === 'contact_verified') {
@@ -48,7 +49,7 @@ class TelegramPhoneVerificationController extends Controller
     public function finalize(Request $request, TelegramPhoneVerificationService $service)
     {
         abort_unless(TelegramPhoneVerificationService::enabled(), 404);
-        abort_unless($request->user()->role === 'seller', 403);
+        abort_unless(in_array($request->user()->role, ['seller', 'buyer'], true), 403);
         $data = $request->validate(['verification_id' => ['required', 'integer', 'min:1']]);
         try {
             $service->finalize($request->user(), $request->session()->getId(), (int) $data['verification_id']);
@@ -62,6 +63,12 @@ class TelegramPhoneVerificationController extends Controller
             return back()->withErrors(['phone' => 'Не удалось завершить подтверждение. Повторите позже.']);
         }
 
-        return redirect()->route('profile.edit')->with('success', 'Личный телефон подтверждён.');
+        $destination = $request->user()->fresh()?->role === 'buyer'
+            ? (session()->has('checkout_token') && session()->has('checkout_cart')
+                ? 'checkout.confirm'
+                : 'buyer.profile')
+            : 'profile.edit';
+
+        return redirect()->route($destination)->with('success', 'Личный телефон подтверждён.');
     }
 }

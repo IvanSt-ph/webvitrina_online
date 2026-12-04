@@ -162,7 +162,7 @@ class OrderStockTest extends TestCase
 
     private function cart(): array
     {
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $seller = User::factory()->create(['role' => 'seller']);
         $products = collect([2, 3])->map(function ($qty, $index) use ($buyer, $seller) {
             $product = Product::create([

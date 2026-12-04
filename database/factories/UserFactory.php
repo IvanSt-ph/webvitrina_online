@@ -63,6 +63,16 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function verifiedBuyer(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => 'buyer',
+            'email_verified_at' => now(),
+            'phone' => '+373'.fake()->unique()->numerify('########'),
+            'phone_verified_at' => now(),
+        ]);
+    }
+
     /**
      * Indicate that the user is an admin.
      */

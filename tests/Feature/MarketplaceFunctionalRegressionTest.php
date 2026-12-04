@@ -312,7 +312,7 @@ class MarketplaceFunctionalRegressionTest extends TestCase
 
     private function order(string $status = Order::STATUS_PENDING, ?int $workflow = Order::WORKFLOW_PICKUP): array
     {
-        $buyer = User::factory()->create(['role' => 'buyer']);
+        $buyer = User::factory()->verifiedBuyer()->create();
         $seller = User::factory()->create(['role' => 'seller']);
         $order = new Order(['user_id' => $buyer->id, 'seller_id' => $seller->id, 'number' => Order::generateNumber(), 'status' => $status,
             'payment_method' => 'cash', 'delivery_method' => 'pickup', 'total_price' => 100, 'currency' => 'MDL']);

@@ -461,22 +461,29 @@ class TelegramPhoneVerificationTest extends TestCase
         $this->assertNull($row->fresh()->contact_verified_at);
     }
 
-    public function test_buyer_cannot_start_or_check_telegram_verification(): void
+    public function test_buyer_can_confirm_phone_through_the_existing_telegram_flow(): void
     {
         $buyer = $this->user('buyer');
-        $this->browserAs($buyer)->post(route('phone.telegram.store'))->assertForbidden();
-        $this->getJson(route('phone.telegram.status'))->assertForbidden();
-        $this->get(route('buyer.profile'))->assertOk()->assertDontSee('Подтвердить через Telegram');
-        $this->assertSame(0, Verification::count());
+        $this->browserAs($buyer)->get(route('buyer.profile'))->assertOk()
+            ->assertSee('Подтвердить через Telegram')
+            ->assertSee('Подтверждение телефона необходимо для оформления заказа.')
+            ->assertDontSee('Телефон необязателен. Для покупок достаточно подтвердить email.');
+        $row = $this->start($buyer);
+        $this->webhook($this->contact())->assertOk();
+        $this->getJson(route('phone.telegram.status'))->assertOk()->assertJsonPath('status', 'contact_verified');
+        $this->finalize($row)->assertRedirect(route('buyer.profile'));
+        $this->assertNotNull($buyer->fresh()->phone_verified_at);
+        $this->assertNotNull($row->fresh()->consumed_at);
     }
 
-    public function test_role_change_prevents_completion_of_pending_verification(): void
+    public function test_role_change_keeps_request_bound_to_the_same_account_and_phone(): void
     {
         $seller = $this->user();
         $this->start($seller);
         $seller->update(['role' => 'buyer']);
         $this->webhook($this->contact())->assertOk();
         $this->assertNull($seller->fresh()->phone_verified_at);
+        $this->assertNotNull(Verification::firstOrFail()->contact_verified_at);
     }
 
     public function test_disabled_sms_routes_preserve_existing_verification(): void

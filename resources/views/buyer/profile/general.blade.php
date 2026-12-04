@@ -1,163 +1,256 @@
 @extends('buyer.profile')
 
 @section('profile_content')
-@php $fields = session('updated_fields', []); @endphp
+@php
+    $user = Auth::user();
+    $fields = session('updated_fields', []);
+    $initial = mb_strtoupper(mb_substr(trim($user->name) ?: 'U', 0, 1));
+    $contactsVerified = $user->hasVerifiedEmail() && $user->hasVerifiedPhone();
+    $verifiedContactCount = (int) $user->hasVerifiedEmail() + (int) $user->hasVerifiedPhone();
+@endphp
 
-<div class="space-y-8">
-    <x-input-error :messages="$errors->get('user')" />
-    <section class="grid items-center gap-8 lg:grid-cols-[minmax(260px,0.72fr)_minmax(0,1.28fr)]">
-        <div class="max-w-xl">
-            <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-[#e8f0fe] text-[#1967d2]"><i class="ri-user-settings-line text-xl"></i></div>
-            <h2 class="text-2xl font-normal tracking-tight text-[#202124] sm:text-3xl">Личная информация</h2>
-            <p class="mt-3 max-w-lg text-base leading-7 text-[#5f6368]">Управляйте основной информацией аккаунта и контактами, по которым с вами могут связаться.</p>
-            <p class="mt-4 text-sm text-[#5f6368]">Последнее обновление: {{ Auth::user()->updated_at?->diffForHumans() ?? '—' }}</p>
-        </div>
-        <div class="relative isolate flex min-h-40 items-center justify-center overflow-hidden rounded-2xl bg-[#f8fafd] p-5"
-             x-data="{ hasPhoto: false, syncAvatarBackground() {
-                 const avatar = this.$refs.avatar;
-                 const url = avatar.currentSrc || avatar.src;
-                 this.hasPhoto = avatar.naturalWidth > 0 && url !== avatar.dataset.imageFallback;
-                 this.$refs.avatarBackdrop.style.backgroundImage = this.hasPhoto ? 'url(' + JSON.stringify(url) + ')' : 'none';
-             } }"
-             x-init="$nextTick(() => { if ($refs.avatar.complete) syncAvatarBackground() })">
-            <div x-ref="avatarBackdrop" x-show="hasPhoto" x-cloak aria-hidden="true"
-                 class="pointer-events-none absolute -inset-12 scale-125 bg-cover bg-center blur-[44px]"></div>
-            <div x-show="hasPhoto" x-cloak aria-hidden="true" class="pointer-events-none absolute inset-0 bg-slate-950/15"></div>
-            <div class="relative z-10">
-                <img x-ref="avatar" x-on:load="syncAvatarBackground()" x-on:error="hasPhoto = false"
-                     data-image-candidates="{{ json_encode(Auth::user()->avatar_candidates ?? []) }}" data-image-fallback="{{ asset('images/avatar-placeholder.svg') }}"
-                     src="{{ Auth::user()->avatar_url }}" alt="Аватар пользователя" class="h-24 w-24 rounded-full border-4 border-white object-cover shadow-sm sm:h-28 sm:w-28">
+<div class="w-full">
+    <div class="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(280px,0.3fr)_minmax(0,0.7fr)] xl:grid-cols-[minmax(340px,380px)_minmax(0,1fr)] xl:gap-6">
+    <aside class="min-w-0 space-y-4">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div x-data="buyerAvatarCropper()" class="flex min-w-0 flex-col items-center text-center">
+            <div class="relative h-28 w-28 shrink-0">
+                <div class="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-indigo-600 text-2xl font-semibold text-white">
+                @if($user->avatar)
+                    <img x-ref="avatar" data-image-candidates="{{ json_encode($user->avatar_candidates ?? []) }}" data-image-fallback="{{ asset('images/avatar-placeholder.svg') }}"
+                         src="{{ $user->avatar_url }}" alt="Аватар {{ $user->name }}" class="absolute inset-0 h-full w-full rounded-full object-cover" loading="lazy" decoding="async">
+                @else
+                    <span aria-hidden="true">{{ $initial }}</span>
+                @endif
+                </div>
+            </div>
+            <label for="buyer-avatar-file" class="mt-4 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white transition hover:bg-indigo-700 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:ring-offset-2">
+                <i class="ri-camera-line" aria-hidden="true"></i><span>Изменить фотографию</span>
+            </label>
+            <input id="buyer-avatar-file" x-ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" @change="openCropper($event)">
+            <x-input-error :messages="$errors->get('avatar')" class="mt-2 w-full text-sm" />
+
+            <div x-cloak x-show="showCropper" x-transition.opacity class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="buyer-avatar-dialog-title" @keydown.escape.window="closeCropper()">
+                <div class="flex max-h-[min(92dvh,52rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" @click.outside="closeCropper()">
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
+                        <h2 id="buyer-avatar-dialog-title" class="text-base font-semibold text-slate-900">Обрезка фотографии</h2>
+                        <button type="button" @click="closeCropper()" class="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600" aria-label="Закрыть"><i class="ri-close-line text-xl" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="min-h-0 flex-1 overflow-hidden bg-slate-100 p-3 sm:p-5">
+                        <img x-ref="cropImage" :src="imageToCrop" alt="Предварительный просмотр фотографии" class="mx-auto block max-h-[58dvh] max-w-full">
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 p-3 sm:p-4">
+                        <div class="flex gap-2" aria-label="Масштаб фотографии">
+                            <button type="button" @click="cropper && cropper.zoom(-0.1)" class="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600" aria-label="Уменьшить масштаб"><i class="ri-zoom-out-line" aria-hidden="true"></i></button>
+                            <button type="button" @click="cropper && cropper.zoom(0.1)" class="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600" aria-label="Увеличить масштаб"><i class="ri-zoom-in-line" aria-hidden="true"></i></button>
+                        </div>
+                        <div class="flex flex-wrap justify-end gap-2">
+                            <button type="button" @click="closeCropper()" class="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">Отмена</button>
+                            <button type="button" @click="saveCrop()" :disabled="saving" class="min-h-11 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"><span x-text="saving ? 'Сохраняем…' : 'Применить фото'"></span></button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
+        <div class="mt-4 min-w-0 w-full">
+            <h2 class="break-words text-xl font-semibold tracking-tight text-slate-900">{{ $user->name }}</h2>
+            <p class="mt-1 text-sm text-slate-600">Личный аккаунт WebVitrina</p>
+            <p class="mt-2 text-xs leading-5 text-slate-500">JPG, PNG или WebP · до 8 МБ и 16 мегапикселей</p>
+        </div>
+        <div class="mt-5 border-t border-slate-200 pt-4">
+            <div class="flex items-center gap-2.5">
+                <i class="{{ $contactsVerified ? 'ri-checkbox-circle-fill text-emerald-600' : 'ri-information-line text-amber-600' }} text-lg" aria-hidden="true"></i>
+                <p class="text-sm font-semibold {{ $contactsVerified ? 'text-emerald-700' : 'text-slate-800' }}">
+                    {{ $contactsVerified ? 'Контакты подтверждены' : "Подтверждено {$verifiedContactCount} из 2 контактов" }}
+                </p>
+            </div>
+            @unless($contactsVerified)
+                <p class="mt-1.5 text-sm leading-5 text-slate-600">Подтвердите email и телефон в разделе «Контактные данные».</p>
+            @endunless
+            <p class="mt-4 text-sm text-slate-500">На WebVitrina с {{ $user->created_at?->format('d.m.Y') ?? '—' }}</p>
+        </div>
     </section>
+    </aside>
 
-    <div class="space-y-3" role="status">
-        @foreach(['name' => ['ri-user-line', 'Имя успешно изменено'], 'email' => ['ri-mail-line', 'Email успешно изменён'], 'phone' => ['ri-phone-line', 'Телефон успешно изменён'], 'avatar' => ['ri-image-line', 'Аватар успешно изменён']] as $field => [$icon, $message])
-            @if(in_array($field, $fields))
-                <div class="flex items-center gap-3 rounded-2xl border border-[#ceead6] bg-[#e6f4ea] px-4 py-3 text-sm text-[#137333]"><i class="{{ $icon }} text-lg"></i><span>{{ $message }}</span></div>
-            @endif
-        @endforeach
-        @if(session('status') === 'verification-link-sent')
-            <div class="flex items-center gap-3 rounded-2xl border border-[#d2e3fc] bg-[#e8f0fe] px-4 py-3 text-sm text-[#1967d2]"><i class="ri-mail-send-line text-lg"></i><span>Письмо для подтверждения email отправлено</span></div>
-        @endif
-        @if(session('phone_sent'))
-            <div class="flex items-center gap-3 rounded-2xl border border-[#fde293] bg-[#fef7e0] px-4 py-3 text-sm text-[#7a4f01]"><i class="ri-message-2-line text-lg"></i><span>Сообщение для подтверждения телефона отправлено</span></div>
-        @endif
-    </div>
+    <div class="min-w-0 space-y-5">
+    @if($fields)
+        <div class="flex flex-wrap gap-x-5 gap-y-2 text-base text-emerald-700" role="status">
+            @foreach(['name' => 'Имя сохранено', 'email' => 'Email изменён', 'phone' => 'Телефон изменён', 'avatar' => 'Фото профиля изменено'] as $field => $message)
+                @if(in_array($field, $fields, true))<span class="inline-flex items-center gap-1.5"><i class="ri-checkbox-circle-fill" aria-hidden="true"></i>{{ $message }}</span>@endif
+            @endforeach
+        </div>
+    @endif
+    @if(session('status') === 'verification-link-sent')
+        <p class="text-base text-indigo-700" role="status">Письмо для подтверждения email отправлено.</p>
+    @endif
 
-    <div class="grid gap-6 xl:grid-cols-2">
-        <form method="POST" action="{{ route('buyer.profile.update') }}" enctype="multipart/form-data" class="flex flex-col rounded-2xl border border-[#dadce0] bg-white">
+    <section aria-labelledby="buyer-personal-heading" class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div class="mb-4">
+            <h3 id="buyer-personal-heading" class="text-lg font-semibold text-slate-900">Личная информация</h3>
+            <p class="mt-1.5 text-sm text-slate-600">Имя, которое будут видеть продавцы и покупатели.</p>
+        </div>
+        <form method="POST" action="{{ route('buyer.profile.update') }}" class="flex min-w-0 max-w-2xl flex-col gap-3 sm:flex-row sm:items-end" aria-busy="false" data-profile-save-form>
             @csrf @method('PATCH')
             <input type="hidden" name="profile_section" value="personal">
-            <div class="border-b border-[#dadce0] px-5 py-5 sm:px-7">
-                <h3 class="text-xl font-normal text-[#202124]">Основная информация</h3>
-                <p class="mt-1 text-sm text-[#5f6368]">Имя и фотография вашего профиля</p>
+            <div class="min-w-0 flex-1">
+                <label for="profile-name" class="mb-1.5 block text-sm font-medium text-slate-700">Имя пользователя</label>
+                <input id="profile-name" type="text" name="name" value="{{ old('name', $user->name) }}" autocomplete="name" required maxlength="255" class="h-11 w-full rounded-lg border-slate-300 px-4 text-sm text-slate-900 shadow-none focus:border-indigo-600 focus:ring-indigo-600">
+                <x-input-error :messages="$errors->get('name')" class="mt-1.5 text-sm" />
+                <x-input-error :messages="$errors->get('user')" class="mt-1.5 text-sm" />
             </div>
-            <div class="flex-1 space-y-7 p-5 sm:p-7">
-                <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
-                    <div class="relative w-fit shrink-0">
-                        <img data-image-candidates="{{ json_encode(Auth::user()->avatar_candidates ?? []) }}" data-image-fallback="{{ asset('images/avatar-placeholder.svg') }}"
-                             src="{{ Auth::user()->avatar_url }}" alt="Аватар пользователя" class="h-24 w-24 rounded-full border border-[#dadce0] object-cover">
-                        <label class="absolute bottom-0 right-0 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#1a73e8] text-white shadow-sm transition hover:bg-[#1765cc]" title="Изменить фото">
-                            <i class="ri-camera-fill"></i><span class="sr-only">Выбрать новое фото</span><input type="file" name="avatar" class="hidden" accept="image/jpeg,image/png,image/webp">
-                        </label>
-                    </div>
-                    <div>
-                        <p class="text-sm font-medium text-[#202124]">Фотография профиля</p>
-                        <p class="mt-1 text-sm leading-5 text-[#5f6368]">JPG, PNG или WebP. До 8 МБ и 16 мегапикселей.</p>
-                        <x-input-error :messages="$errors->get('avatar')" class="mt-2 text-sm" />
-                    </div>
-                </div>
-                <div>
-                    <label for="profile-name" class="mb-2 block text-sm font-medium text-[#3c4043]">Имя пользователя</label>
-                    <input id="profile-name" type="text" name="name" value="{{ old('name', Auth::user()->name) }}" class="h-14 w-full rounded-lg border-[#dadce0] bg-white px-4 text-base text-[#202124] shadow-none transition hover:border-[#bdc1c6] focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8]">
-                    <x-input-error :messages="$errors->get('name')" class="mt-2 text-sm" />
-                </div>
-            </div>
-            <div class="flex justify-end border-t border-[#dadce0] px-5 py-4 sm:px-7">
-                <x-action-button type="submit">
-                    <i class="ri-save-line" aria-hidden="true"></i>
-                    Сохранить
-                </x-action-button>
-            </div>
+            <x-action-button type="submit" class="min-h-11 w-full shrink-0 sm:w-auto"><i class="ri-save-line" aria-hidden="true"></i>Сохранить изменения</x-action-button>
         </form>
+    </section>
 
-        <form method="POST" action="{{ route('buyer.profile.update') }}" class="flex flex-col rounded-2xl border border-[#dadce0] bg-white">
-            @csrf @method('PATCH')
-            <input type="hidden" name="profile_section" value="contacts"><input type="hidden" id="phone_dirty" name="phone_dirty" value="0">
-            <div class="border-b border-[#dadce0] px-5 py-5 sm:px-7">
-                <h3 class="text-xl font-normal text-[#202124]">Контактная информация</h3>
-                <p class="mt-1 text-sm text-[#5f6368]">Email и номер телефона аккаунта</p>
-            </div>
-            <div class="flex-1 space-y-6 p-5 sm:p-7">
-                <div>
-                    <label for="profile-email" class="mb-2 flex items-center gap-2 text-sm font-medium text-[#3c4043]">Email
-                        @if(Auth::user()->hasVerifiedEmail())<span class="inline-flex items-center gap-1 rounded-full bg-[#e6f4ea] px-2 py-0.5 text-[11px] font-medium text-[#137333]"><i class="ri-check-line"></i> Подтверждён</span>@endif
-                    </label>
-                    <div class="relative"><i class="ri-mail-line absolute left-4 top-1/2 -translate-y-1/2 text-lg text-[#5f6368]"></i><input id="profile-email" type="email" name="email" value="{{ old('email', Auth::user()->email) }}" class="h-14 w-full rounded-lg border-[#dadce0] bg-white pl-12 pr-4 text-base text-[#202124] shadow-none transition hover:border-[#bdc1c6] focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8]"></div>
-                    <x-input-error :messages="$errors->get('email')" class="mt-2 text-sm" />
-                </div>
-                <div>
-                    <label for="phone" class="mb-2 flex items-center gap-2 text-sm font-medium text-[#3c4043]">Телефон
-                        @if(Auth::user()->hasVerifiedPhone())<span class="inline-flex items-center gap-1 rounded-full bg-[#e6f4ea] px-2 py-0.5 text-[11px] font-medium text-[#137333]"><i class="ri-check-line"></i> Подтверждён</span>@endif
-                    </label>
-                    <input type="tel" id="phone" name="phone" data-intl-manual="true" value="{{ old('phone', Auth::user()->phone) }}" placeholder="+373..." title="Введите номер телефона" class="h-14 w-full rounded-lg border-[#dadce0] bg-white px-4 text-base text-[#202124] shadow-none transition hover:border-[#bdc1c6] focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8]">
-                    <x-input-error :messages="$errors->get('phone')" class="mt-2 text-sm" />
-                </div>
-                @if(Auth::user()->hasLocalPassword())
-                    <div>
-                        <label for="current-password" class="mb-2 block text-sm font-medium text-[#3c4043]">Текущий пароль</label>
-                        <input id="current-password" type="password" name="current_password" placeholder="Только если меняете email" class="h-14 w-full rounded-lg border-[#dadce0] bg-white px-4 text-base text-[#202124] shadow-none transition placeholder:text-[#80868b] hover:border-[#bdc1c6] focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8]">
-                        <p class="mt-2 text-xs text-[#5f6368]">Нужен для защиты аккаунта при смене email.</p><x-input-error :messages="$errors->get('current_password')" class="mt-2 text-sm" />
+    <section aria-labelledby="buyer-contacts-heading" class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div class="mb-2">
+            <h3 id="buyer-contacts-heading" class="text-lg font-semibold text-slate-900">Контактные данные</h3>
+        </div>
+        <div class="divide-y divide-slate-200">
+            <div class="grid min-w-0 gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div class="flex min-w-0 items-start gap-3">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><i class="ri-mail-line text-lg" aria-hidden="true"></i></span>
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold text-slate-800">Электронная почта</p>
+                        <p class="mt-0.5 break-all text-sm text-slate-700">{{ $user->email }}</p>
+                        <p class="mt-1 inline-flex items-center gap-1.5 text-sm {{ $user->hasVerifiedEmail() ? 'text-emerald-700' : 'text-amber-800' }}" role="status">
+                            <i class="{{ $user->hasVerifiedEmail() ? 'ri-checkbox-circle-fill' : 'ri-time-line' }}" aria-hidden="true"></i>{{ $user->hasVerifiedEmail() ? 'Подтверждён' : 'Требуется подтверждение' }}
+                        </p>
                     </div>
-                @else
-                    <div class="rounded-xl bg-[#fef7e0] px-4 py-3 text-sm leading-6 text-[#5f4200]">Для изменения email сначала <a href="{{ route('buyer.profile.security') }}" class="font-medium text-[#1967d2] hover:underline">установите пароль</a>.</div>
-                @endif
+                </div>
+                <div class="flex flex-wrap gap-2 pl-8 sm:pl-0">
+                    @if(!$user->hasVerifiedEmail())
+                        <form method="POST" action="{{ route('verification.send') }}">@csrf
+                        <button type="submit" class="min-h-10 rounded-lg px-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">Подтвердить email</button>
+                        </form>
+                    @endif
+                    <details class="group w-full max-w-xl" @if($errors->has('email') || $errors->has('current_password')) open @endif>
+                        <summary class="flex min-h-10 cursor-pointer list-none items-center rounded-lg px-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">Изменить</summary>
+                        <form method="POST" action="{{ route('buyer.profile.update') }}" class="mt-3 w-full space-y-3 rounded-lg bg-slate-50 p-3 sm:p-4" data-profile-save-form>
+                            @csrf @method('PATCH')
+                            <input type="hidden" name="profile_section" value="email">
+                            <div>
+                                <label for="profile-email" class="mb-1.5 block text-sm font-medium text-slate-700">Новый email</label>
+                                <input id="profile-email" type="email" name="email" value="{{ old('email', $user->email) }}" autocomplete="email" required maxlength="255" class="h-11 w-full min-w-0 rounded-lg border-slate-300 px-3 text-sm focus:border-indigo-600 focus:ring-indigo-600">
+                                <x-input-error :messages="$errors->get('email')" class="mt-1.5 text-sm" />
+                            </div>
+                            @if($user->hasLocalPassword())
+                                <div>
+                                    <label for="current-password" class="mb-1.5 block text-sm font-medium text-slate-700">Текущий пароль <span class="font-normal text-slate-500">(для изменения email)</span></label>
+                                    <input id="current-password" type="password" name="current_password" autocomplete="current-password" class="h-11 w-full min-w-0 rounded-lg border-slate-300 px-3 text-sm focus:border-indigo-600 focus:ring-indigo-600">
+                                    <x-input-error :messages="$errors->get('current_password')" class="mt-1.5 text-sm" />
+                                </div>
+                            @else
+                                <p class="text-sm text-amber-800">Чтобы изменить email, сначала <a href="{{ route('buyer.profile.security') }}" class="font-medium underline underline-offset-2">установите пароль</a>.</p>
+                            @endif
+                            <x-action-button
+                                type="submit"
+                                class="min-h-11 w-full sm:w-auto"
+                                :disabled="!$user->hasLocalPassword()"
+                            >
+                                <i class="ri-save-line" aria-hidden="true"></i>
+                                Сохранить email
+                            </x-action-button>
+                        </form>
+                    </details>
+                </div>
             </div>
-            <div class="flex justify-end border-t border-[#dadce0] px-5 py-4 sm:px-7">
-                <x-action-button type="submit">
-                    <i class="ri-save-line" aria-hidden="true"></i>
-                    Сохранить
-                </x-action-button>
-            </div>
-        </form>
-    </div>
 
-    <section class="rounded-2xl border border-[#dadce0] bg-white">
-        <div class="border-b border-[#dadce0] px-5 py-5 sm:px-7"><h3 class="text-xl font-normal text-[#202124]">Подтверждение данных</h3><p class="mt-1 text-sm text-[#5f6368]">Подтверждённые контакты помогают защитить и восстановить аккаунт</p></div>
-        <div class="divide-y divide-[#dadce0]">
-            <div class="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:px-7">
-                <div class="flex min-w-0 flex-1 items-center gap-4"><div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e8f0fe] text-xl text-[#1967d2]"><i class="ri-mail-line"></i></div><div><p class="text-sm font-medium text-[#202124]">Email</p><p class="mt-0.5 text-sm text-[#5f6368]">{{ Auth::user()->hasVerifiedEmail() ? 'Адрес электронной почты подтверждён' : 'Подтвердите email для полного доступа к функциям' }}</p></div></div>
-                @if(!Auth::user()->hasVerifiedEmail())
-                    <form method="POST" action="{{ route('verification.send') }}">
-                        @csrf
-                        <x-secondary-action type="submit" size="sm">
-                            <i class="ri-mail-send-line" aria-hidden="true"></i>
-                            Подтвердить
-                        </x-secondary-action>
-                    </form>
-                @else<span class="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-[#137333]"><i class="ri-checkbox-circle-fill"></i> Подтверждён</span>@endif
-            </div>
             @include('profile.partials.telegram-phone-verification')
-
+        </div>
+        <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" role="status">
+            @if($contactsVerified)
+                <p class="inline-flex items-center gap-2 text-sm font-medium text-emerald-700"><i class="ri-checkbox-circle-fill" aria-hidden="true"></i>Контактные данные подтверждены. Вы можете оформлять заказы.</p>
+            @else
+                <p class="text-sm font-medium text-slate-800">Для оформления заказов:</p>
+                <ul class="mt-1 space-y-1 text-sm text-slate-600">
+                    @unless($user->hasVerifiedEmail())<li>Подтвердите email по ссылке из письма.</li>@endunless
+                    @unless($user->phone)<li>Добавьте номер телефона.</li>@elseif(!$user->hasVerifiedPhone())<li>Подтвердите телефон через Telegram.</li>@endunless
+                </ul>
+            @endif
         </div>
     </section>
+    </div>
+    </div>
 </div>
 
-<style>.iti { width: 100%; } .iti input { width: 100%; }</style>
+<style>.iti{width:100%}.iti input{width:100%}[x-cloak]{display:none!important}</style>
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    const phoneInput = document.querySelector('#phone');
-    if (!phoneInput || phoneInput.closest('.iti')) return;
-    window.initializePhoneInput(phoneInput, () => {
-        const iti = window.intlTelInput(phoneInput, { initialCountry: 'md', separateDialCode: false, nationalMode: false, hiddenInput: function () { return { phone: 'phone_full' }; }, placeholderNumberType: 'MOBILE', dropdownContainer: document.body, loadUtils: window.loadIntlTelInputUtils });
-        const savedPhone = phoneInput.value.trim(); if (savedPhone) iti.setNumber(savedPhone);
-        const phoneDirtyInput = document.querySelector('#phone_dirty');
-        const markPhoneDirty = function () { if (phoneDirtyInput) phoneDirtyInput.value = '1'; };
-        phoneInput.addEventListener('input', markPhoneDirty); phoneInput.addEventListener('countrychange', markPhoneDirty);
-        const form = phoneInput.closest('form'); if (form) form.addEventListener('submit', function () { const fullPhone = iti.getNumber(); if (fullPhone) phoneInput.value = fullPhone; });
-        return iti;
-    }).catch(() => window.showSiteToast?.('Не удалось загрузить поле телефона. Повторите попытку.', 'error'));
+window.buyerAvatarCropper = () => ({
+    cropper: null, imageToCrop: '', showCropper: false, saving: false,
+    async openCropper(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            window.showSiteToast?.('Поддерживаются только изображения JPG, PNG и WebP.', 'error');
+            event.target.value = '';
+            return;
+        }
+        let Cropper;
+        try { Cropper = await window.loadCropper(); }
+        catch { window.showSiteToast?.('Не удалось загрузить редактор изображения. Повторите попытку.', 'error'); event.target.value = ''; return; }
+        if (event.target.files?.[0] !== file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            this.imageToCrop = reader.result;
+            this.showCropper = true;
+            this.$nextTick(() => {
+                this.cropper?.destroy();
+                this.cropper = new Cropper(this.$refs.cropImage, {
+                    aspectRatio: 1, viewMode: 1, dragMode: 'move', autoCropArea: 0.9,
+                    responsive: true, background: false, movable: true, zoomable: true,
+                    zoomOnTouch: true, checkOrientation: true,
+                });
+            });
+        };
+        reader.onerror = () => window.showSiteToast?.('Не удалось прочитать изображение.', 'error');
+        reader.readAsDataURL(file);
+    },
+    closeCropper() {
+        if (this.saving) return;
+        this.showCropper = false;
+        this.cropper?.destroy(); this.cropper = null;
+        this.imageToCrop = '';
+        if (this.$refs.fileInput) this.$refs.fileInput.value = '';
+    },
+    async saveCrop() {
+        if (!this.cropper || this.saving) return;
+        this.saving = true;
+        try {
+            const canvas = this.cropper.getCroppedCanvas({width: 400, height: 400, imageSmoothingEnabled: true, imageSmoothingQuality: 'high'});
+            if (!canvas) throw new Error('Не удалось подготовить изображение.');
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+            if (!blob) throw new Error('Не удалось подготовить изображение.');
+            const data = new FormData();
+            data.append('avatar', blob, 'avatar.jpg'); data.append('profile_section', 'personal');
+            data.append('_token', @json(csrf_token())); data.append('_method', 'PATCH');
+            const response = await fetch(@json(route('buyer.profile.update')), {method: 'POST', body: data, headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}});
+            if (!response.ok) {
+                let result = {};
+                try { result = await response.json(); } catch (_) {}
+                throw new Error(result.errors?.avatar?.[0] || result.message || 'Не удалось сохранить фотографию.');
+            }
+            window.showSiteToast?.('Фотография профиля обновлена.', 'success');
+            this.showCropper = false;
+            this.cropper?.destroy(); this.cropper = null;
+            window.location.reload();
+        } catch (error) {
+            window.showSiteToast?.(error.message || 'Не удалось сохранить фотографию.', 'error');
+            this.saving = false;
+        }
+    },
+});
+
+document.addEventListener('submit', event => {
+    const form = event.target.closest('[data-profile-save-form]');
+    if (!form || form.dataset.submitting === 'true') { if (form) event.preventDefault(); return; }
+    form.dataset.submitting = 'true'; form.setAttribute('aria-busy', 'true');
+    const button = form.querySelector('button[type="submit"]');
+    if (button) {
+        button.disabled = true; button.setAttribute('aria-disabled', 'true');
+        const label = button.querySelector('span.relative.z-10');
+        if (label) label.textContent = 'Сохраняем…';
+    }
 });
 </script>
 @endsection

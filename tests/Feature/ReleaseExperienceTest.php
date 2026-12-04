@@ -956,7 +956,34 @@ class ReleaseExperienceTest extends TestCase
             ->assertDontSee('По популярности');
     }
 
-    public function test_header_category_drawer_shows_root_categories_and_children(): void
+    public function test_header_category_drawer_shell_uses_lazy_category_menu_and_open_close_events(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('x-data="categoryMenu"', false)
+            ->assertSee('data-tree-url="' . route('category.menu') . '"', false)
+            ->assertSee('x-html="html"', false)
+            ->assertSee('x-show="open"', false)
+            ->assertSee('x-cloak', false)
+            ->assertSee('@category-menu-open.window="open = true"', false)
+            ->assertSee('@category-menu-close.window="open = false"', false)
+            ->assertSee('@click="$dispatch(\'category-menu-open\')"', false)
+            ->assertSee('Все категории')
+            ->assertSee(route('category.index'), false);
+
+        $menu = file_get_contents(resource_path('js/category-menu.js'));
+        $app = file_get_contents(resource_path('js/app.js'));
+
+        $this->assertStringContainsString('open: false,', $menu);
+        $this->assertStringContainsString('$watch', $menu);
+        $this->assertStringContainsString("Alpine.data('categoryMenu', categoryMenu)", $app);
+        $this->assertLessThan(
+            strpos($app, 'Alpine.start()'),
+            strpos($app, "Alpine.data('categoryMenu', categoryMenu)")
+        );
+    }
+
+    public function test_category_menu_endpoint_renders_root_categories_children_and_links(): void
     {
         $parent = Category::factory()->create([
             'name' => 'Drawer Parent Category',
@@ -968,15 +995,28 @@ class ReleaseExperienceTest extends TestCase
             'parent_id' => $parent->id,
         ]);
 
-        $this->get(route('home'))
+        $response = $this->getJson(route('category.menu'))
             ->assertOk()
-            ->assertSee('Быстрый переход по разделам WebVitrina')
-            ->assertSee(route('category.index'), false)
-            ->assertSee('Drawer Parent Category')
-            ->assertSee('Drawer Child Category')
-            ->assertSee('Перейти в категорию Drawer Parent Category')
-            ->assertSee('1 подразделов')
-            ->assertSee('category-menu-close', false);
+       ->assertHeader('Cache-Control')
+            ->assertJsonStructure(['html']);
+            $this->assertTrue(
+    $response->headers->hasCacheControlDirective('private')
+);
+
+$this->assertTrue(
+    $response->headers->hasCacheControlDirective('no-store')
+);
+
+        $html = $response->json('html');
+
+        $this->assertStringContainsString('Drawer Parent Category', $html);
+        $this->assertStringContainsString('Drawer Child Category', $html);
+        $this->assertStringContainsString(route('category.show', $parent->slug), $html);
+        $this->assertStringContainsString(route('category.show', 'drawer-child-category'), $html);
+        $this->assertStringContainsString('Перейти в категорию Drawer Parent Category', $html);
+        $this->assertStringContainsString('x-show="open"', $html);
+        $this->assertStringContainsString('@click="open = !open"', $html);
+        $this->assertStringContainsString('@click="$dispatch(\'category-menu-close\')"', $html);
     }
 
     public function test_admin_sees_public_mobile_bottom_nav_on_marketplace_pages(): void
