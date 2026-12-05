@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -28,12 +29,28 @@ class SellerPhoneAccessTest extends CheckoutTestCase
         Notification::fake();
     }
 
-    public function test_buyer_without_phone_can_buy_from_verified_seller(): void
+    public function test_buyer_without_verified_phone_cannot_checkout_and_preserves_cart_and_stock(): void
     {
-        [$buyer] = $this->prepareCart();
-        $this->assertNull($buyer->phone);
+        [$buyer, $sellers] = $this->prepareCart();
+        $buyer->forceFill(['phone' => null, 'phone_verified_at' => null])->save();
+
+        $this->submit()->assertSessionHasErrors('buyer_phone');
+
+        $this->assertSame(0, Order::where('user_id', $buyer->id)->count());
+        $this->assertSame(1, CartItem::where('user_id', $buyer->id)->count());
+        $this->assertSame(5, (int) Product::where('user_id', $sellers[0]->id)->value('stock'));
+    }
+
+    public function test_verified_buyer_can_buy_from_verified_seller(): void
+    {
+        [$buyer, $sellers] = $this->prepareCart();
+
         $this->submit()->assertSessionHasNoErrors();
-        $this->assertSame(1, Order::where('user_id', $buyer->id)->count());
+
+        $this->assertSame(1, Order::where('user_id', $buyer->id)
+            ->where('seller_id', $sellers[0]->id)->count());
+        $this->assertSame(0, CartItem::where('user_id', $buyer->id)->count());
+        $this->assertSame(4, (int) Product::where('user_id', $sellers[0]->id)->value('stock'));
     }
 
     public function test_phone_change_after_checkout_preparation_blocks_order_and_stock_write(): void

@@ -20,7 +20,7 @@ class OrderIdentitySnapshotTest extends TestCase
         $buyer = User::factory()->verifiedBuyer()->create();
         $products = [];
         for ($i = 0; $i < $count; $i++) {
-            $seller = User::factory()->create(['role' => 'seller', 'name' => 'Original seller '.$i]);
+            $seller = User::factory()->verifiedSeller()->create(['name' => 'Original seller '.$i]);
             $product = Product::create([
                 'user_id' => $seller->id, 'title' => 'Original identity A'.$i,
                 'sku' => 'SKU-A'.$i, 'slug' => 'snapshot-'.$i, 'price' => 100,

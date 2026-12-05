@@ -35,7 +35,7 @@ class CheckoutCurrencyTest extends TestCase
         ]);
 
         $buyer = User::factory()->verifiedBuyer()->create();
-        $seller = User::factory()->create(['role' => 'seller']);
+        $seller = User::factory()->verifiedSeller()->create();
 
         $rub = $this->product($seller, 'RUB', 100, 'rub');
         $mdl = $this->product($seller, 'MDL', 100, 'mdl');

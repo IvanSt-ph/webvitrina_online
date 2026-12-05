@@ -144,8 +144,8 @@ class MarketplaceFunctionalRegressionTest extends TestCase
 
     public function test_seller_can_buy_and_complete_own_purchase_but_not_other_orders(): void
     {
-        $buyer = User::factory()->create(['role' => 'seller']);
-        $seller = User::factory()->create(['role' => 'seller']);
+        $buyer = User::factory()->verifiedSeller()->create();
+        $seller = User::factory()->verifiedSeller()->create();
         $product = $this->product($seller);
         $this->actingAs($buyer)->post(route('checkout.quick', $product))->assertRedirect(route('checkout.confirm'));
         $this->post(route('checkout.create'), ['checkout_token' => session('checkout_token'), 'payment_method' => 'cash', 'delivery_method' => 'pickup'])
@@ -289,8 +289,8 @@ class MarketplaceFunctionalRegressionTest extends TestCase
 
     public function test_successful_checkout_replay_keeps_orders_stock_events_and_notifications(): void
     {
-        $buyer = User::factory()->create(['role' => 'seller']);
-        $seller = User::factory()->create(['role' => 'seller']);
+        $buyer = User::factory()->verifiedSeller()->create();
+        $seller = User::factory()->verifiedSeller()->create();
         $product = $this->product($seller);
         $this->actingAs($buyer)->post(route('checkout.quick', $product))->assertRedirect();
         $snapshot = session()->only(['checkout_cart', 'checkout_token', 'checkout_version']);

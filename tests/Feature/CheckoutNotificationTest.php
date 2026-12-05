@@ -271,8 +271,8 @@ class CheckoutNotificationTest extends TestCase
         $buyer = User::factory()->verifiedBuyer()->create();
         $sellers = [];
         for ($i = 0; $i < $sellerCount; $i++) {
-            $seller = User::factory()->create([
-                'role' => 'seller', 'notification_preferences' => ['email_orders' => $email, 'site_orders' => true],
+            $seller = User::factory()->verifiedSeller()->create([
+                'notification_preferences' => ['email_orders' => $email, 'site_orders' => true],
             ]);
             $sellers[] = $seller;
             $product = Product::create([

@@ -70,8 +70,8 @@ class CheckoutDeliverySemanticsTest extends TestCase
     public function test_multi_seller_checkout_creates_free_pickup_order_per_seller(): void
     {
         $buyer = User::factory()->verifiedBuyer()->create();
-        $firstSeller = User::factory()->create(['role' => 'seller', 'name' => 'First seller']);
-        $secondSeller = User::factory()->create(['role' => 'seller', 'name' => 'Second seller']);
+        $firstSeller = User::factory()->verifiedSeller()->create(['name' => 'First seller']);
+        $secondSeller = User::factory()->verifiedSeller()->create(['name' => 'Second seller']);
         $this->cart($buyer, $this->product($firstSeller, 100));
         $this->cart($buyer, $this->product($secondSeller, 100));
 
@@ -151,8 +151,8 @@ class CheckoutDeliverySemanticsTest extends TestCase
     public function test_stock_conflict_in_multi_seller_cart_leaves_no_partial_orders(): void
     {
         $buyer = User::factory()->verifiedBuyer()->create();
-        $first = $this->product(User::factory()->create(['role' => 'seller']), 100);
-        $second = $this->product(User::factory()->create(['role' => 'seller']), 100);
+        $first = $this->product(User::factory()->verifiedSeller()->create(), 100);
+        $second = $this->product(User::factory()->verifiedSeller()->create(), 100);
         $this->cart($buyer, $first);
         $this->cart($buyer, $second);
         $this->prepare($buyer);
@@ -168,7 +168,7 @@ class CheckoutDeliverySemanticsTest extends TestCase
     {
         return [
             User::factory()->verifiedBuyer()->create(),
-            User::factory()->create(['role' => 'seller']),
+            User::factory()->verifiedSeller()->create(),
         ];
     }
 

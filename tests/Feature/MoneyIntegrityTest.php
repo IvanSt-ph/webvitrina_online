@@ -161,7 +161,7 @@ class MoneyIntegrityTest extends TestCase
     {
         return [
             User::factory()->verifiedBuyer()->create(),
-            User::factory()->create(['role' => 'seller']),
+            User::factory()->verifiedSeller()->create(),
         ];
     }
 
